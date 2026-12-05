@@ -93,6 +93,7 @@ Registry::register( 'myshop', array(
 	'log_file' => 'payments.log',// a name in uploads/myshop/, or a whole path
 	'max_size' => 1048576,       // bytes before it rotates; 0 never; default 5 MB
 	'redact'   => array( 'iban', 'password' ),
+	'guard'    => false,         // no .htaccess or index.php beside it: the folder is guarded already
 ) );
 ```
 

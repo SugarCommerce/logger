@@ -129,6 +129,13 @@ class Logger {
 	private array $redact_words;
 
 	/**
+	 * Whether to write an .htaccess and index.php beside the log.
+	 *
+	 * @var bool
+	 */
+	private bool $guard;
+
+	/**
 	 * Whether the folder has been made and protected.
 	 *
 	 * @var bool
@@ -162,6 +169,11 @@ class Logger {
 	 *     @type string[] $redact   Context keys written as `[redacted]`.
 	 *                              Default Logger::REDACT; an empty array
 	 *                              keeps everything.
+	 *     @type bool     $guard    Write an .htaccess and index.php beside
+	 *                              the log. Default true; false for a log
+	 *                              in a folder the plugin guards itself
+	 *                              (a sugarcommerce/storage folder inside
+	 *                              a guarded root).
 	 * }
 	 */
 	public function __construct( string $name, array $options = array() ) {
@@ -170,6 +182,7 @@ class Logger {
 		$this->max_size = max( 0, (int) ( $options['max_size'] ?? self::DEFAULT_MAX_SIZE ) );
 		$this->level    = self::level( (string) ( $options['level'] ?? 'DEBUG' ) );
 		$this->redact   = array_map( 'strtolower', array_map( 'strval', (array) ( $options['redact'] ?? self::REDACT ) ) );
+		$this->guard    = (bool) ( $options['guard'] ?? true );
 
 		$this->redact_words = array_values( array_filter( array_map( array( self::class, 'words' ), $this->redact ) ) );
 		$this->log_file = $this->path( isset( $options['log_file'] ) ? (string) $options['log_file'] : '' );

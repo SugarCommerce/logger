@@ -264,7 +264,7 @@ trait Files {
 			return false;
 		}
 
-		$files = array(
+		$files = ! $this->guard ? array() : array(
 			// Apache 2.4 and 2.2 both; nginx reads neither, which is why the
 			// file name is a secret too.
 			'.htaccess' => "<IfModule mod_authz_core.c>\n\tRequire all denied\n</IfModule>\n<IfModule !mod_authz_core.c>\n\tDeny from all\n</IfModule>\n",

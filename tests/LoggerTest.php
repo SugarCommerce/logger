@@ -86,6 +86,30 @@ final class LoggerTest extends TestCase {
 	}
 
 	/**
+	 * A log in a folder the plugin guards itself is written without guard
+	 * files of its own.
+	 *
+	 * @return void
+	 */
+	public function test_a_log_can_leave_the_guarding_to_its_folder(): void {
+		$folder = $GLOBALS['lg_uploads'] . '/shop/private/logs/';
+		$log    = new Logger(
+			'my-shop',
+			array(
+				'enabled'  => true,
+				'log_file' => $folder . 'shop.php',
+				'guard'    => false,
+			)
+		);
+
+		$log->info( 'Hello' );
+
+		$this->assertFileExists( $folder . 'shop.php' );
+		$this->assertFileDoesNotExist( $folder . '.htaccess' );
+		$this->assertFileDoesNotExist( $folder . 'index.php' );
+	}
+
+	/**
 	 * A `.php` log opens with a line that exits, once, so a server asked
 	 * for it sends nothing; reading it back skips that line. Run as PHP, it
 	 * prints nothing.
