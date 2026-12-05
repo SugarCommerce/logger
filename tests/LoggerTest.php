@@ -74,7 +74,7 @@ final class LoggerTest extends TestCase {
 		$log    = $this->logger();
 		$folder = $GLOBALS['lg_uploads'] . '/my-shop/';
 
-		$this->assertSame( $folder . 'my-shop-' . wp_hash( 'my-shop' ) . '.log', $log->get_file() );
+		$this->assertSame( $folder . 'my-shop-' . wp_hash( 'my-shop' ) . '.php', $log->get_file() );
 		$this->assertDirectoryDoesNotExist( $folder );
 
 		$log->info( 'Hello' );
@@ -83,6 +83,48 @@ final class LoggerTest extends TestCase {
 		$this->assertStringContainsString( 'Require all denied', (string) file_get_contents( $folder . '.htaccess' ) );
 		$this->assertStringContainsString( 'Deny from all', (string) file_get_contents( $folder . '.htaccess' ) );
 		$this->assertFileExists( $folder . 'index.php' );
+	}
+
+	/**
+	 * A `.php` log opens with a line that exits, once, so a server asked
+	 * for it sends nothing; reading it back skips that line. Run as PHP, it
+	 * prints nothing.
+	 *
+	 * @return void
+	 */
+	public function test_a_php_log_is_guarded(): void {
+		$log = $this->logger();
+
+		$this->assertTrue( $log->is_guarded() );
+
+		$log->info( 'Customer jane@example.test' );
+		$log->info( 'Second' );
+
+		$raw = (string) file_get_contents( $log->get_file() );
+
+		$this->assertStringStartsWith( Logger::GUARD, $raw );
+		$this->assertSame( 1, substr_count( $raw, '<?php' ), 'The guard is written once, at the top.' );
+		$this->assertStringNotContainsString( '<?php', $log->get_contents() );
+		$this->assertCount( 2, $log->get_entries() );
+		$this->assertStringContainsString( 'jane@example.test', $log->get_entries()[0] );
+
+		// In a PHP of its own: the guard's exit would end this one.
+		$this->assertSame( '', (string) shell_exec( escapeshellarg( PHP_BINARY ) . ' ' . escapeshellarg( $log->get_file() ) ), 'Run as PHP, it sends nothing.' );
+	}
+
+	/**
+	 * A log not named `.php` has no guard line.
+	 *
+	 * @return void
+	 */
+	public function test_another_log_is_not_guarded(): void {
+		$log = $this->logger( array( 'log_file' => 'debug.log' ) );
+
+		$log->info( 'Plain' );
+
+		$this->assertFalse( $log->is_guarded() );
+		$this->assertStringStartsWith( '[', (string) file_get_contents( $log->get_file() ) );
+		$this->assertSame( $log->get_file() . '.1', $log->get_previous_file() );
 	}
 
 	/**
@@ -291,25 +333,31 @@ final class LoggerTest extends TestCase {
 	}
 
 	/**
-	 * Past the size limit the log moves to .1, replacing the older one;
-	 * clear() removes both.
+	 * Past the size limit the log moves to .1.php, replacing the older one,
+	 * guarded as the log is; clear() removes both.
 	 *
 	 * @return void
 	 */
 	public function test_rotation_and_clear(): void {
-		$log = $this->logger( array( 'max_size' => 100 ) );
+		$log      = $this->logger( array( 'max_size' => 100 ) );
+		$previous = substr( $log->get_file(), 0, -4 ) . '.1.php';
+
+		$this->assertSame( $previous, $log->get_previous_file() );
 
 		$log->info( str_repeat( 'a', 40 ) );
 		$log->info( str_repeat( 'b', 40 ) );
-		$this->assertFileExists( $log->get_file() . '.1' );
+		$this->assertFileExists( $previous );
+		$this->assertFileDoesNotExist( $log->get_file() . '.1', 'Never a .1 a server would send as text.' );
+		$this->assertStringStartsWith( Logger::GUARD, (string) file_get_contents( $previous ) );
+		$this->assertStringStartsWith( Logger::GUARD, (string) file_get_contents( $log->get_file() ), 'The new file is guarded too.' );
 		$this->assertCount( 1, $log->get_entries() );
 
 		$log->info( str_repeat( 'c', 40 ) );
-		$this->assertStringContainsString( 'bbbb', (string) file_get_contents( $log->get_file() . '.1' ) );
+		$this->assertStringContainsString( 'bbbb', (string) file_get_contents( $previous ) );
 
 		$this->assertTrue( $log->clear() );
 		$this->assertFileDoesNotExist( $log->get_file() );
-		$this->assertFileDoesNotExist( $log->get_file() . '.1' );
+		$this->assertFileDoesNotExist( $previous );
 		$this->assertSame( array(), $log->get_entries() );
 	}
 
@@ -325,7 +373,7 @@ final class LoggerTest extends TestCase {
 			$log->info( str_repeat( 'x', 60 ) );
 		}
 
-		$this->assertFileDoesNotExist( $log->get_file() . '.1' );
+		$this->assertFileDoesNotExist( $log->get_previous_file() );
 		$this->assertCount( 5, $log->get_entries() );
 	}
 
@@ -342,13 +390,13 @@ final class LoggerTest extends TestCase {
 
 		$log->info( 'Makes the folder' );
 
-		file_put_contents( $file, "[{$at( 40 )}] INFO: Old\n[{$at( 30 )}] DEBUG: Thirty\nno time at all\n[{$at( 29 )}] INFO: Recent\n[{$at( 0 )}] ERROR: Today\n" );
-		file_put_contents( $file . '.1', "[{$at( 90 )}] INFO: Very old\n[{$at( 31 )}] INFO: Also old\n" );
+		file_put_contents( $file, Logger::GUARD . "[{$at( 40 )}] INFO: Old\n[{$at( 30 )}] DEBUG: Thirty\nno time at all\n[{$at( 29 )}] INFO: Recent\n[{$at( 0 )}] ERROR: Today\n" );
+		file_put_contents( $log->get_previous_file(), Logger::GUARD . "[{$at( 90 )}] INFO: Very old\n[{$at( 31 )}] INFO: Also old\n" );
 
 		$this->assertSame( 0, $log->prune( 0 ), 'Below one day, nothing goes.' );
 		$this->assertSame( 4, $log->prune( 30 ) );
-		$this->assertSame( "no time at all\n[{$at( 29 )}] INFO: Recent\n[{$at( 0 )}] ERROR: Today\n", (string) file_get_contents( $file ) );
-		$this->assertFileDoesNotExist( $file . '.1' );
+		$this->assertSame( Logger::GUARD . "no time at all\n[{$at( 29 )}] INFO: Recent\n[{$at( 0 )}] ERROR: Today\n", (string) file_get_contents( $file ), 'The guard line stays.' );
+		$this->assertFileDoesNotExist( $log->get_previous_file(), 'A previous file with only its guard left goes.' );
 		$this->assertSame( 0, $log->prune( 30 ), 'Nothing more to take.' );
 
 		$this->assertSame( 1, $log->prune( 1 ) );

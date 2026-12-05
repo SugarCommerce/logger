@@ -12,7 +12,9 @@ customer emails, IP addresses and gateway responses.
 So the file is named with a hash of the plugin's name salted with the site's
 own keys, the way WooCommerce names its logs, and cannot be guessed from
 outside. That matters because the `.htaccess` written beside it does nothing
-on nginx.
+on nginx. And it is a `.php` file whose first line is `<?php exit; ?>`
+(`Logger::GUARD`): a server asked for it runs that line and sends nothing,
+so even a name that got out leads nowhere. Reading it back skips the line.
 
 ## Features
 
@@ -103,14 +105,16 @@ The options count the first time a name is registered; after that
 $log->get_entries( 50 );   // the last 50 lines
 $log->get_contents();      // the whole file
 $log->get_file();          // where it is
+$log->get_previous_file(); // where the one before it is
+$log->is_guarded();        // whether it opens with Logger::GUARD (named .php)
 $log->clear();             // the file and its previous one
 $log->prune( 30 );         // entries 30 days old or more, from both; returns how many
 $log->writes( 'debug' );   // whether a debug entry would be written
 $log->set_enabled( false );
 ```
 
-Past `max_size` the log moves to `{file}.1`, replacing the one before, so
-there are never more than two. Rotation keeps the size down; `prune()` keeps
+Past `max_size` the log moves to `{name}.1.php` (`{file}.1` for a log not
+named `.php`), replacing the one before, so there are never more than two. Rotation keeps the size down; `prune()` keeps
 the age down -- run it from a daily event for a log that holds what customers
 typed. A line that does not start with a time is kept, and a previous file
 left empty is removed.
@@ -124,7 +128,9 @@ left empty is removed.
   customer typed cannot start an entry of its own.
 * A readable log: it lives in uploads under a name salted per site
   (`wp_hash()`), beside an `.htaccess` that denies Apache 2.2 and 2.4 and an
-  empty `index.php`.
+  empty `index.php`; and as a `.php` file that exits on its first line, it
+  and its previous file are run rather than sent by a server that ignores
+  the `.htaccess`.
 * A log that grows for ever: it rotates past `max_size`, and `prune()` drops
   entries past an age.
 

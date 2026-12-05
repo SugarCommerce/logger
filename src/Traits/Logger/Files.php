@@ -15,8 +15,15 @@ namespace SugarCommerce\Logger\Traits\Logger;
 /**
  * The file: where it is, keeping it private, rotating, pruning, clearing and reading it back.
  *
- * One generation is kept beside the log as .1; the folder is guarded for
- * Apache and the file name is a salted hash for everything else.
+ * One generation is kept beside the log as .1 (`{name}.1.php` for a `.php`
+ * log); the folder is guarded for Apache, and the file name is a salted
+ * hash for everything else.
+ *
+ * A log named `.php` -- the default -- opens with Logger::GUARD, a line of
+ * PHP that exits. Fetched over the web, the server runs it and sends
+ * nothing, so the log is not served even where an .htaccess is ignored
+ * (nginx) and even if its name were known. Reading it back here skips that
+ * line.
  *
  * @since 1.0.0
  */
@@ -32,7 +39,7 @@ trait Files {
 	public function clear(): bool {
 		$cleared = true;
 
-		foreach ( array( $this->log_file, $this->log_file . '.1' ) as $file ) {
+		foreach ( array( $this->log_file, $this->get_previous_file() ) as $file ) {
 			// phpcs:ignore WordPress.WP.AlternativeFunctions.unlink_unlink -- the plugin's own log.
 			if ( file_exists( $file ) && ! unlink( $file ) ) {
 				$cleared = false;
@@ -66,8 +73,8 @@ trait Files {
 		$before  = time() - $days * DAY_IN_SECONDS;
 		$removed = 0;
 
-		foreach ( array( $this->log_file . '.1', $this->log_file ) as $file ) {
-			$removed += self::prune_file( $file, $before );
+		foreach ( array( $this->get_previous_file(), $this->log_file ) as $file ) {
+			$removed += self::prune_file( $file, $before, $file !== $this->log_file );
 		}
 
 		return $removed;
@@ -76,12 +83,14 @@ trait Files {
 	/**
 	 * Remove the entries written before a moment from one file, under a lock.
 	 *
-	 * @param string $file   The file.
-	 * @param int    $before The moment, as a timestamp.
+	 * @param string $file     The file.
+	 * @param int    $before   The moment, as a timestamp.
+	 * @param bool   $previous Whether it is the previous file, removed when
+	 *                         nothing is left in it.
 	 *
 	 * @return int How many entries were removed.
 	 */
-	private static function prune_file( string $file, int $before ): int {
+	private static function prune_file( string $file, int $before, bool $previous = false ): int {
 		if ( ! is_file( $file ) || ! is_writable( $file ) ) {
 			return 0;
 		}
@@ -131,7 +140,7 @@ trait Files {
 			fclose( $handle );
 		}
 
-		if ( '' === $kept && str_ends_with( $file, '.1' ) ) {
+		if ( $previous && ( '' === $kept || self::GUARD === $kept ) ) {
 			// phpcs:ignore WordPress.WP.AlternativeFunctions.unlink_unlink -- the plugin's own log, emptied.
 			unlink( $file );
 		}
@@ -152,7 +161,52 @@ trait Files {
 		}
 
 		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- a local file.
-		return (string) file_get_contents( $this->log_file );
+		$contents = (string) file_get_contents( $this->log_file );
+
+		// Without the guard line, which is not an entry.
+		return str_starts_with( $contents, self::GUARD ) ? substr( $contents, strlen( self::GUARD ) ) : $contents;
+	}
+
+	/**
+	 * Where the previous file is kept once the log has rotated:
+	 * `{name}.1.php` beside a `.php` log, so it is guarded as the log is,
+	 * and `{file}.1` beside any other.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @return string
+	 */
+	public function get_previous_file(): string {
+		return $this->is_guarded() ? substr( $this->log_file, 0, -4 ) . '.1.php' : $this->log_file . '.1';
+	}
+
+	/**
+	 * Whether the log opens with Logger::GUARD: it is named `.php`.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @return bool
+	 */
+	public function is_guarded(): bool {
+		return str_ends_with( strtolower( $this->log_file ), '.php' );
+	}
+
+	/**
+	 * What to write: the entry, after the guard line when it starts a
+	 * guarded file.
+	 *
+	 * @param string $entry The entry.
+	 *
+	 * @return string
+	 */
+	private function with_guard( string $entry ): string {
+		if ( ! $this->is_guarded() ) {
+			return $entry;
+		}
+
+		clearstatcache( true, $this->log_file );
+
+		return is_file( $this->log_file ) && filesize( $this->log_file ) > 0 ? $entry : self::GUARD . $entry;
 	}
 
 	/**
@@ -187,9 +241,10 @@ trait Files {
 
 		$folder = trailingslashit( (string) ( wp_upload_dir( null, false )['basedir'] ?? '' ) ) . $this->name . '/';
 
-		// A name alone goes in the plugin's folder. With no name the hash is
-		// what keeps the log private: wp_hash() is salted per site.
-		return $folder . ( '' !== $custom ? sanitize_file_name( $custom ) : $this->name . '-' . wp_hash( $this->name ) . '.log' );
+		// A name alone goes in the plugin's folder. With no name the hash
+		// keeps the log's address private -- wp_hash() is salted per site --
+		// and `.php` with its guard line keeps it from being served.
+		return $folder . ( '' !== $custom ? sanitize_file_name( $custom ) : $this->name . '-' . wp_hash( $this->name ) . '.php' );
 	}
 
 	/**
@@ -232,7 +287,7 @@ trait Files {
 
 	/**
 	 * Rotate when the next entry would take the log over its size, keeping
-	 * one previous file as `.1`.
+	 * one previous file (get_previous_file()).
 	 *
 	 * @param int $incoming Bytes about to be written.
 	 *
@@ -250,8 +305,8 @@ trait Files {
 			return;
 		}
 
-		// rename() replaces the older .1, so only one generation is kept.
+		// rename() replaces the older one, so only one generation is kept.
 		// phpcs:ignore WordPress.WP.AlternativeFunctions.rename_rename -- the plugin's own log.
-		rename( $this->log_file, $this->log_file . '.1' );
+		rename( $this->log_file, $this->get_previous_file() );
 	}
 }

@@ -27,7 +27,9 @@ use WP_Error;
  * predictable path is a public URL to customer emails, addresses and gateway
  * responses -- and the `.htaccess` written beside it does nothing on nginx.
  * So the file is named with a hash salted per site, the way WooCommerce does
- * it, and cannot be guessed from outside.
+ * it, and cannot be guessed from outside; and it is a `.php` file that opens
+ * with a line that exits (GUARD), so a server asked for it runs that line
+ * and sends nothing.
  *
  * Off unless `WP_DEBUG` is on or the plugin's own `{NAME}_DEBUG` constant
  * says so.
@@ -43,6 +45,12 @@ class Logger {
 	 * The size, in bytes, at which the log rotates: 5 MB.
 	 */
 	public const int DEFAULT_MAX_SIZE = 5242880;
+
+	/**
+	 * The first line of a log named `.php`: run by a server asked for the
+	 * file, it ends the request before a byte of the log is sent.
+	 */
+	public const string GUARD = "<?php exit; ?>\n";
 
 	/**
 	 * The levels, quietest first.
@@ -142,10 +150,11 @@ class Logger {
 	 *     @type bool     $enabled  Whether to write. Default: `{NAME}_DEBUG`,
 	 *                              else `WP_DEBUG`.
 	 *     @type string   $log_file A file name, put in the plugin's folder in
-	 *                              uploads, or a whole path. Default
-	 *                              `uploads/{name}/{name}-{hash}.log`.
+	 *                              uploads, or a whole path. One ending
+	 *                              `.php` opens with GUARD. Default
+	 *                              `uploads/{name}/{name}-{hash}.php`.
 	 *     @type int      $max_size Bytes after which the log rotates, keeping
-	 *                              one previous file as `.1`. 0 never.
+	 *                              one previous file. 0 never.
 	 *                              Default 5 MB.
 	 *     @type string   $level    The quietest level written: `debug`,
 	 *                              `info`, `warning` or `error`. Default
@@ -308,7 +317,7 @@ class Logger {
 		$this->maybe_rotate( strlen( $entry ) );
 
 		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents -- an append under a lock, which WP_Filesystem cannot do.
-		file_put_contents( $this->log_file, $entry, FILE_APPEND | LOCK_EX );
+		file_put_contents( $this->log_file, $this->with_guard( $entry ), FILE_APPEND | LOCK_EX );
 	}
 
 	/**
