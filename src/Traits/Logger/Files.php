@@ -92,7 +92,7 @@ trait Files {
 	 * @since 1.0.0
 	 */
 	private static function prune_file( string $file, int $before, bool $previous = false ): int {
-		if ( ! is_file( $file ) || ! is_writable( $file ) ) {
+		if ( ! is_file( $file ) || ! wp_is_writable( $file ) ) {
 			return 0;
 		}
 

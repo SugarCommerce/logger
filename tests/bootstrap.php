@@ -133,6 +133,15 @@ function wp_hash( $data ) {
 }
 
 /**
+ * @param string $path A file or folder.
+ *
+ * @return bool
+ */
+function wp_is_writable( $path ) {
+	return is_writable( $path ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_is_writable -- The stub of the function that wraps it.
+}
+
+/**
  * @param string $dir Folder.
  *
  * @return bool
