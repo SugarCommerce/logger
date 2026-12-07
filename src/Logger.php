@@ -18,8 +18,6 @@ use Throwable;
 use WP_Error;
 
 /**
- * Class Logger
- *
  * One plugin's log file.
  *
  * `error_log()` puts every plugin in one file, which is useless the moment

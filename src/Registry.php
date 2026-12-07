@@ -13,8 +13,6 @@ declare( strict_types=1 );
 namespace SugarCommerce\Logger;
 
 /**
- * Class Registry
- *
  * Every plugin's logger, by name, so anything in a plugin reaches the same
  * one.
  *
