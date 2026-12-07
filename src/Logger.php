@@ -411,6 +411,7 @@ class Logger {
 	 * @param string $level The level, in any case.
 	 *
 	 * @return string `DEBUG` for anything it does not know.
+	 * @since 1.0.0
 	 */
 	private static function level( string $level ): string {
 		$level = strtoupper( trim( $level ) );
@@ -422,6 +423,7 @@ class Logger {
 	 * Whether the plugin, or WordPress, is debugging.
 	 *
 	 * @return bool
+	 * @since 1.0.0
 	 */
 	private function debugging(): bool {
 		$constant = strtoupper( str_replace( '-', '_', $this->name ) ) . '_DEBUG';

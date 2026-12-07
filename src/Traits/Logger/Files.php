@@ -89,6 +89,7 @@ trait Files {
 	 *                         nothing is left in it.
 	 *
 	 * @return int How many entries were removed.
+	 * @since 1.0.0
 	 */
 	private static function prune_file( string $file, int $before, bool $previous = false ): int {
 		if ( ! is_file( $file ) || ! is_writable( $file ) ) {
@@ -198,6 +199,7 @@ trait Files {
 	 * @param string $entry The entry.
 	 *
 	 * @return string
+	 * @since 1.0.0
 	 */
 	private function with_guard( string $entry ): string {
 		if ( ! $this->is_guarded() ) {
@@ -231,6 +233,7 @@ trait Files {
 	 * @param string $custom A file name or a path, or empty for the default.
 	 *
 	 * @return string
+	 * @since 1.0.0
 	 */
 	private function path( string $custom ): string {
 		$custom = trim( $custom );
@@ -252,6 +255,7 @@ trait Files {
 	 * server listens.
 	 *
 	 * @return bool Whether the folder is there to write to.
+	 * @since 1.0.0
 	 */
 	private function prepare(): bool {
 		if ( $this->ready ) {
@@ -292,6 +296,7 @@ trait Files {
 	 * @param int $incoming Bytes about to be written.
 	 *
 	 * @return void
+	 * @since 1.0.0
 	 */
 	private function maybe_rotate( int $incoming ): void {
 		if ( 0 === $this->max_size || ! file_exists( $this->log_file ) ) {

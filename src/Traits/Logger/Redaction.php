@@ -29,6 +29,7 @@ trait Redaction {
 	 * @param array $context The context.
 	 *
 	 * @return array
+	 * @since 1.0.0
 	 */
 	private function redacted( array $context ): array {
 		if ( array() === $this->redact ) {
@@ -58,6 +59,7 @@ trait Redaction {
 	 * @param string $key A context key.
 	 *
 	 * @return bool
+	 * @since 1.0.0
 	 */
 	private function is_redacted( string $key ): bool {
 		$words = self::words( $key );
@@ -83,6 +85,7 @@ trait Redaction {
 	 * @param string $key A key.
 	 *
 	 * @return string[]
+	 * @since 1.0.0
 	 */
 	private static function words( string $key ): array {
 		$key = (string) preg_replace( '/([a-z0-9])([A-Z])/', '$1_$2', $key );
