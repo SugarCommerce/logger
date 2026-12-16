@@ -193,22 +193,37 @@ trait Files {
 	}
 
 	/**
-	 * What to write: the entry, after the guard line when it starts a
+	 * Add an entry to the log, after the guard line when it starts a
 	 * guarded file.
+	 *
+	 * Whether it starts one is asked of the open file, under the lock.
+	 * Asked of the path beforehand, another request could rotate or clear
+	 * the log in between, and the new one would start without its guard.
 	 *
 	 * @param string $entry The entry.
 	 *
-	 * @return string
+	 * @return void
 	 * @since 1.0.0
 	 */
-	private function with_guard( string $entry ): string {
-		if ( ! $this->is_guarded() ) {
-			return $entry;
+	private function append( string $entry ): void {
+		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fopen -- an append under a lock, which WP_Filesystem cannot do.
+		$handle = fopen( $this->log_file, 'a' );
+
+		if ( false === $handle ) {
+			return;
 		}
 
-		clearstatcache( true, $this->log_file );
+		if ( flock( $handle, LOCK_EX ) ) {
+			$starts = $this->is_guarded() && 0 === ( fstat( $handle )['size'] ?? 0 );
 
-		return is_file( $this->log_file ) && filesize( $this->log_file ) > 0 ? $entry : self::GUARD . $entry;
+			// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fwrite -- see above.
+			fwrite( $handle, $starts ? self::GUARD . $entry : $entry );
+			fflush( $handle );
+			flock( $handle, LOCK_UN );
+		}
+
+		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose -- see above.
+		fclose( $handle );
 	}
 
 	/**

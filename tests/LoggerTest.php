@@ -357,6 +357,31 @@ final class LoggerTest extends TestCase {
 	}
 
 	/**
+	 * A log another request rotates or clears while this one is writing
+	 * starts again with the guard line: without it a server asked for the
+	 * file would run what a customer typed.
+	 *
+	 * @return void
+	 */
+	public function test_a_log_rotated_while_it_is_written_is_guarded(): void {
+		$log = $this->logger( array( 'max_size' => 0 ) );
+
+		$log->info( 'One' );
+
+		$GLOBALS['lg_rotates'] = $log->get_file();
+
+		$log->info( '<?php echo 1; ?>' );
+		$log->info( 'Three' );
+
+		$raw = (string) file_get_contents( $log->get_file() );
+
+		$this->assertSame( '', $GLOBALS['lg_rotates'], 'It was moved away.' );
+		$this->assertStringStartsWith( Logger::GUARD, $raw );
+		$this->assertSame( 1, substr_count( $raw, Logger::GUARD ) );
+		$this->assertCount( 2, $log->get_entries() );
+	}
+
+	/**
 	 * Past the size limit the log moves to .1.php, replacing the older one,
 	 * guarded as the log is; clear() removes both.
 	 *

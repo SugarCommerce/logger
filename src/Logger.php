@@ -327,8 +327,7 @@ class Logger {
 
 		$this->maybe_rotate( strlen( $entry ) );
 
-		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents -- an append under a lock, which WP_Filesystem cannot do.
-		file_put_contents( $this->log_file, $this->with_guard( $entry ), FILE_APPEND | LOCK_EX );
+		$this->append( $entry );
 	}
 
 	/**

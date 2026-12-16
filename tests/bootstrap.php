@@ -20,6 +20,7 @@ if ( ! defined( 'DAY_IN_SECONDS' ) ) {
 }
 
 require_once dirname( __DIR__ ) . '/vendor/autoload.php';
+require_once __DIR__ . '/Support/another-request.php';
 
 $GLOBALS['lg_uploads'] = sys_get_temp_dir() . '/sc-logger-' . getmypid() . '-' . bin2hex( random_bytes( 4 ) );
 
