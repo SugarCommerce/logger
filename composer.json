@@ -1,6 +1,6 @@
 {
     "name": "sugarcommerce/logger",
-    "description": "A log file for each WordPress plugin at a path nobody can guess: levels, exceptions and WP_Errors with their details, context as JSON with secrets left out, rotation before it fills the disk, and off unless debugging.",
+    "description": "Private, rotating log files for WordPress plugins.",
     "homepage": "https://github.com/SugarCommerce/logger",
     "type": "library",
     "license": "GPL-2.0-or-later",
